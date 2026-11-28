@@ -14,13 +14,11 @@ def scalar_to_decimal(x: DecimalLike):
 
 
 @overload
-def to_decimal(x: DecimalLike) -> QuantizedDecimal:
-    ...
+def to_decimal(x: DecimalLike) -> QuantizedDecimal: ...
 
 
 @overload
-def to_decimal(x: Iterable[DecimalLike]) -> List[QuantizedDecimal]:
-    ...
+def to_decimal(x: Iterable[DecimalLike]) -> List[QuantizedDecimal]: ...
 
 
 def to_decimal(x):
@@ -38,25 +36,21 @@ def unscale_scalar(x: DecimalLike, decimals: int = 18) -> QuantizedDecimal:
     # to_decimal(x) already.
     if isinstance(x, int):
         return (
-            to_decimal(x // 10**decimals)
-            + to_decimal(x % 10**decimals) / 10**decimals
+            to_decimal(x // 10**decimals) + to_decimal(x % 10**decimals) / 10**decimals
         )
     return to_decimal(x) / 10**decimals
 
 
 @overload
-def scale(x: DecimalLike, decimals=...) -> QuantizedDecimal:
-    ...
+def scale(x: DecimalLike, decimals=...) -> QuantizedDecimal: ...
 
 
 @overload
-def scale(x: Iterable[DecimalLike], decimals=...) -> List[QuantizedDecimal]:
-    ...
+def scale(x: Iterable[DecimalLike], decimals=...) -> List[QuantizedDecimal]: ...
 
 
 @overload
-def scale(x: NamedTuple, decimals: Optional[int]) -> NamedTuple:
-    ...
+def scale(x: NamedTuple, decimals: Optional[int]) -> NamedTuple: ...
 
 
 def isinstance_namedtuple(obj) -> bool:
@@ -74,13 +68,11 @@ def scale(x, decimals=18):
 
 
 @overload
-def unscale(x: DecimalLike, decimals=...) -> QuantizedDecimal:
-    ...
+def unscale(x: DecimalLike, decimals=...) -> QuantizedDecimal: ...
 
 
 @overload
-def unscale(x: Iterable[DecimalLike], decimals=...) -> List[QuantizedDecimal]:
-    ...
+def unscale(x: Iterable[DecimalLike], decimals=...) -> List[QuantizedDecimal]: ...
 
 
 def unscale(x, decimals=18):

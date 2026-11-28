@@ -111,7 +111,9 @@ def compute_amounts_2clp(pool_config: dict, chain_id: int, price_rs_relative=Non
     if price_rs_relative is not None:
         alpha, beta = [Decimal(b) for b in pool_config["bounds"]]
         if not alpha <= price_rs_relative <= beta:
-            raise ValueError("Rate-scaled relative price is outside the configured bounds")
+            raise ValueError(
+                "Rate-scaled relative price is outside the configured bounds"
+            )
         pr_s = price_rs_relative
         pr = rx / ry * pr_s
     else:
@@ -365,7 +367,9 @@ def main(*args):
     )
     pargs = parser.parse_intermixed_args([arg for arg in args if arg != "--"])
     if pargs.set_price_relative is not None:
-        parser.error("--set-price-relative is disabled due to known inaccuracies; use --set-price-rs-relative")
+        parser.error(
+            "--set-price-relative is disabled due to known inaccuracies; use --set-price-rs-relative"
+        )
     if pargs.set_price_rs_relative is not None and (
         not pargs.set_price_rs_relative.is_finite() or pargs.set_price_rs_relative <= 0
     ):
@@ -379,7 +383,9 @@ def main(*args):
         if pool_type == "eclp":
             result = compute_amounts_eclp(pool_config, chain_id)
         elif pool_type == "2clp":
-            result = compute_amounts_2clp(pool_config, chain_id, pargs.set_price_rs_relative)
+            result = compute_amounts_2clp(
+                pool_config, chain_id, pargs.set_price_rs_relative
+            )
         elif pool_type == "3clp":
             result = compute_amounts_3clp(pool_config, chain_id)
         else:

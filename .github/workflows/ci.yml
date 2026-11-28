@@ -8,23 +8,23 @@ on:
 
 jobs:
   lint:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 3
     steps:
       - uses: actions/checkout@v2
-      - name: Use Python 3.9.16
+      - name: Use Python 3.9.25
         uses: actions/setup-python@v2
         with:
-          python-version: 3.9.16
+          python-version: 3.9.25
       - name: Install black
-        run: pip install black
+        run: python -m pip install black==24.4.2
       - name: Install Dependencies
         run: yarn
       - name: Lint Contracts
         run: yarn run lint
 
   scripts:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v2
@@ -37,7 +37,7 @@ jobs:
         run: rm -rf build/contracts build/interfaces && brownie run scripts/show_gas_usage_eclp.py
 
   unit_test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v2
@@ -46,7 +46,7 @@ jobs:
         run: brownie test -m 'not hypothesis'
 
   property_test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v2

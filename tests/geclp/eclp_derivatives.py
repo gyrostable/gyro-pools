@@ -131,11 +131,7 @@ def dpx_dxout(
     Only x0 := balances[0] is used.
     """
     x0, y0, c, s, l, a, b, ls, f, r, R = _setup(balances, params, fee, r_vec, r, 0)
-    ret = (
-        1
-        / (f * (1 - ls * s**2))
-        * (1 / (l**2 * R) + (x0 - a) ** 2 / (l**4 * R**3))
-    )
+    ret = 1 / (f * (1 - ls * s**2)) * (1 / (l**2 * R) + (x0 - a) ** 2 / (l**4 * R**3))
     return ret
 
 
@@ -156,11 +152,7 @@ def dpy_dyout(
     Only y0 := balances[1] is used.
     """
     x0, y0, c, s, l, a, b, ls, f, r, R = _setup(balances, params, fee, r_vec, r, 1)
-    ret = (
-        1
-        / (f * (1 - ls * c**2))
-        * (1 / (l**2 * R) + (y0 - b) ** 2 / (l**4 * R**3))
-    )
+    ret = 1 / (f * (1 - ls * c**2)) * (1 / (l**2 * R) + (y0 - b) ** 2 / (l**4 * R**3))
     return ret
 
 

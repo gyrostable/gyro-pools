@@ -95,8 +95,7 @@ def test_calc_out_given_in(gyro_two_math_testing):
     ## - dY = y'- l^2 / (x'+dX)
     expected_result = (
         (balanceOut + virtualParamOut)
-        - ((currentInvariant / (10**18)) ** 2)
-        / (balanceIn + virtualParamIn + amountIn)
+        - ((currentInvariant / (10**18)) ** 2) / (balanceIn + virtualParamIn + amountIn)
     ) * 10**18
 
     assert float(result) == pytest.approx(expected_result)
