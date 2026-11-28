@@ -193,7 +193,7 @@ def eclp():
     tokens = get_tokens(pool_config, sort=False)
     rate_providers = get_rate_providers(tokens, pool_config)
     raw_params = {k: QuantizedDecimal(v) for k, v in pool_config["params"].items()}
-    if tokens[0] > tokens[1]:
+    if tokens[0].lower() > tokens[1].lower():
         raw_params["alpha"], raw_params["beta"] = (
             1 / raw_params["beta"],
             1 / raw_params["alpha"],

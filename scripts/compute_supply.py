@@ -1,7 +1,7 @@
 import argparse
 import json
 import sys
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 import os
 from os import path
 import pprint
@@ -94,7 +94,7 @@ E_CLP_L_INIT = Decimal("2e-2")  # can set to w/e, choose so that x,y,z are small
 # initialize from portfolio value instead.
 
 
-def compute_amounts_2clp(pool_config: dict, chain_id: int):
+def compute_amounts_2clp(pool_config: dict, chain_id: int, price_rs_relative=None):
     tokens = pool_config["tokens"]
     assert len(tokens) == 2, "2CLP should have 2 tokens"
 
@@ -107,8 +107,20 @@ def compute_amounts_2clp(pool_config: dict, chain_id: int):
     rates = get_rates(rate_provider_addresses)
     rx, ry = rates
 
-    prices = get_prices_or_configured(tokens, token_addresses, rates, chain_id)
-    px, py = [Decimal.from_float(prices[a]) for a in token_addresses]
+    px = py = None
+    if price_rs_relative is not None:
+        alpha, beta = [Decimal(b) for b in pool_config["bounds"]]
+        if not alpha <= price_rs_relative <= beta:
+            raise ValueError(
+                "Rate-scaled relative price is outside the configured bounds"
+            )
+        pr_s = price_rs_relative
+        pr = rx / ry * pr_s
+    else:
+        prices = get_prices_or_configured(tokens, token_addresses, rates, chain_id)
+        px, py = [Decimal.from_float(prices[a]) for a in token_addresses]
+        pr = px / py
+        pr_s = ry / rx * pr
 
     # sqrt_alpha, sqrt_beta are already flipped if needed!
     sqrt_alpha, sqrt_beta = compute_bounds_sqrts(token_addresses, pool_config["bounds"])
@@ -118,11 +130,10 @@ def compute_amounts_2clp(pool_config: dict, chain_id: int):
         dx, dy = dy, dx
         px, py = py, px
         rx, ry = ry, rx
+        pr = 1 / pr
+        pr_s = 1 / pr_s
 
-    assert token_addresses[0] <= token_addresses[1]
-
-    # rate-scaled relative price
-    pr_s = ry / rx * px / py
+    assert token_addresses[0].lower() <= token_addresses[1].lower()
 
     if os.environ.get("DEBUG"):
         print("tokens", tokens)
@@ -137,13 +148,13 @@ def compute_amounts_2clp(pool_config: dict, chain_id: int):
 
     ic(rx, ry, px, py, pr_s)
 
-    assert pr_s >= sqrt_alpha**2
-    assert pr_s <= sqrt_beta**2
+    sqrt_price = pr_s.sqrt()
+    assert sqrt_alpha <= sqrt_price <= sqrt_beta
 
     L_init = TWO_CLP_L_INIT
 
-    x_s = L_init * (1 / pr_s.sqrt() - 1 / sqrt_beta)
-    y_s = L_init * (pr_s.sqrt() - sqrt_alpha)
+    x_s = L_init * (1 / sqrt_price - 1 / sqrt_beta)
+    y_s = L_init * (sqrt_price - sqrt_alpha)
 
     # Use configured target amounts, if any. AT MOST ONE may be configured.
     # Configured amounts are rate-scaled but not decimal-scaled.
@@ -160,8 +171,8 @@ def compute_amounts_2clp(pool_config: dict, chain_id: int):
     y = y_s / ry
 
     S_init = x_s * pr_s + y_s
-    p_bpt = (x * px + y * py) / S_init
-    # ^ p_bpt = py up to rounding errors by design
+    # This value is in units of the second token and is not used by seed_pool.
+    p_bpt_y = (x * pr + y) / S_init
 
     return {
         "amounts": {
@@ -175,15 +186,16 @@ def compute_amounts_2clp(pool_config: dict, chain_id: int):
         "scaled_relative_price": float(pr_s),
         "sqrts": [str(sqrt_alpha), str(sqrt_beta)],
         "prices": {
-            token_addresses[0]: float(px),
-            token_addresses[1]: float(py),
+            token_addresses[0]: float(px) if px is not None else None,
+            token_addresses[1]: float(py) if py is not None else None,
         },
         "values_usd": {
-            token_addresses[0]: float(px * x),
-            token_addresses[1]: float(py * y),
+            token_addresses[0]: float(px * x) if px is not None else None,
+            token_addresses[1]: float(py * y) if py is not None else None,
         },
         "initial_supply": float(S_init),
-        "price_bpt": float(p_bpt),
+        "price_bpt": float((x * px + y * py) / S_init) if px is not None else None,
+        "price_bpt_y": float(p_bpt_y),
     }
 
 
@@ -248,7 +260,7 @@ def compute_amounts_eclp(pool_config: dict, chain_id: int):
     px, py = [Decimal.from_float(prices[a]) for a in token_addresses]
 
     raw_params = {k: QuantizedDecimal(v) for k, v in pool_config["params"].items()}
-    if token_addresses[0] > token_addresses[1]:
+    if token_addresses[0].lower() > token_addresses[1].lower():
         raw_params["alpha"], raw_params["beta"] = (
             1 / raw_params["beta"],
             1 / raw_params["alpha"],
@@ -333,22 +345,54 @@ def compute_amounts_eclp(pool_config: dict, chain_id: int):
     }
 
 
-def main(config: str, output: str = None):
+def main(*args):
+    def decimal_arg(value):
+        try:
+            return Decimal(value)
+        except InvalidOperation as exc:
+            raise argparse.ArgumentTypeError("must be a decimal number") from exc
+
+    parser = argparse.ArgumentParser(description="Compute initial pool supply.")
+    parser.add_argument("config", help="Pool configuration JSON file")
+    parser.add_argument("output", nargs="?", help="Optional output JSON file")
+    price_options = parser.add_mutually_exclusive_group()
+    price_options.add_argument(
+        "--set-price-relative",
+        help="Ordinary relative price (currently disabled due to known inaccuracies)",
+    )
+    price_options.add_argument(
+        "--set-price-rs-relative",
+        type=decimal_arg,
+        help="Rate-scaled relative price of the first configured token in units of the second",
+    )
+    pargs = parser.parse_intermixed_args([arg for arg in args if arg != "--"])
+    if pargs.set_price_relative is not None:
+        parser.error(
+            "--set-price-relative is disabled due to known inaccuracies; use --set-price-rs-relative"
+        )
+    if pargs.set_price_rs_relative is not None and (
+        not pargs.set_price_rs_relative.is_finite() or pargs.set_price_rs_relative <= 0
+    ):
+        parser.error("--set-price-rs-relative must be a positive finite number")
     chain_id = chain.id
-    with open(config) as f:
+    with open(pargs.config) as f:
         pool_config = json.load(f)
         pool_type = pool_config["pool_type"]
+        if pargs.set_price_rs_relative is not None and pool_type != "2clp":
+            parser.error("--set-price-rs-relative is only supported for 2CLP")
         if pool_type == "eclp":
             result = compute_amounts_eclp(pool_config, chain_id)
         elif pool_type == "2clp":
-            result = compute_amounts_2clp(pool_config, chain_id)
+            result = compute_amounts_2clp(
+                pool_config, chain_id, pargs.set_price_rs_relative
+            )
         elif pool_type == "3clp":
             result = compute_amounts_3clp(pool_config, chain_id)
         else:
             raise ValueError(f"invalid pool type {pool_type}")
-    if output:
+    if pargs.output:
         pprint.pprint(result)
-        with open(output, "w") as f:
+        with open(pargs.output, "w") as f:
             json.dump(result, f, indent=2)
     else:
         print(json.dumps(result, indent=2))

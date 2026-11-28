@@ -125,22 +125,19 @@ class JSONEncoder(json.JSONEncoder):
 
 
 @overload
-def format_to_bytes(message: Union[str, bytes], length: int) -> bytes:
-    ...
+def format_to_bytes(message: Union[str, bytes], length: int) -> bytes: ...
 
 
 @overload
 def format_to_bytes(
     message: Union[str, bytes], length: int, output_hex: Literal[False]
-) -> bytes:
-    ...
+) -> bytes: ...
 
 
 @overload
 def format_to_bytes(
     message: Union[str, bytes], length: int, output_hex: Literal[True]
-) -> str:
-    ...
+) -> str: ...
 
 
 def format_to_bytes(message: Union[str, bytes], length: int, output_hex: bool = False):
